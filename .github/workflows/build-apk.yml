@@ -1,3 +1,4 @@
+
 name: Build Kelly AI APK
 
 on:
@@ -48,12 +49,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-            - name: Prepare Android SDK
+      - name: Prepare Android SDK
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM=$(command -v sdkmanager); fi
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-35" "build-tools;35.0.0"
-        
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
