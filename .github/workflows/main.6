@@ -1,0 +1,69 @@
+name: Build Kelly AI Slot Tracker APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Preflight checks
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          [ -f package.json ] || { echo "::error::package.json ntabonetse ku murongo wa mbere wa repo"; exit 1; }
+          [ -f eas.json ]     || { echo "::error::eas.json ntabonetse"; exit 1; }
+          [ -f app.json ] || [ -f app.config.js ] || [ -f app.config.ts ] || { echo "::error::app.json ntabonetse"; exit 1; }
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN ntiri muri GitHub secrets"; exit 1; }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci || npm install --legacy-peer-deps
+          else
+            npm install || npm install --legacy-peer-deps
+          fi
+
+      - name: Build Android APK on EAS
+        run: eas build --platform android --profile preview --non-interactive --wait --json > build.json
+
+      - name: Download APK
+        run: |
+          STATUS=$(jq -r '.[0].status' build.json)
+          URL=$(jq -r '.[0].artifacts.buildUrl' build.json)
+          if [ "$STATUS" != "FINISHED" ] || [ -z "$URL" ] || [ "$URL" = "null" ]; then
+            echo "::error::Build ntirangiye neza (status: $STATUS)"
+            exit 1
+          fi
+          curl -fL -o kelly-ai-slot-tracker.apk "$URL"
+
+      - name: Upload APK to GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: kelly-ai-slot-tracker-apk
+          path: kelly-ai-slot-tracker.apk
+          if-no-files-found: error
+          retention-days: 14
