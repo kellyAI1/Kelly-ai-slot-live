@@ -12,21 +12,56 @@
 
 on:
   workflow_dispatch:
+    inputs:
+      wait:
+        description: "Tegereza build irangire (true) cyangwa uyishyire ku murongo gusa (false)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: eas-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Preflight checks
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          [ -f package.json ] || { echo "::error::package.json ntabonetse ku murongo wa mbere (root)"; exit 1; }
+          [ -f eas.json ] || { echo "::error::eas.json ntabonetse"; exit 1; }
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN ntiri muri GitHub secrets"; exit 1; }
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Install dependencies
-        run: npm install
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Build APK
-        run: npx eas-cli build --platform android --profile preview --non-interactive
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build Android APK
+        run: |
+          FLAGS="--non-interactive"
+          if [ "${{ inputs.wait }}" != "true" ]; then
+            FLAGS="$FLAGS --no-wait"
+          fi
+          eas build --platform android --profile preview $FLAGS
