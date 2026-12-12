@@ -1,5 +1,14 @@
 
-name: Build Kelly AI Slot Tracker APK
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}name: Build Kelly AI Slot Tracker APK
 
 on:
   workflow_dispatch:
